@@ -144,3 +144,60 @@ def test_performance_100k_rows_under_budget() -> None:
     assert res.experiment.n_total == 100_000
     assert res.consistency_audit.passed is True
     assert elapsed < 30.0
+
+
+def test_api_upload_empty_file_and_bad_form_params_return_400() -> None:
+    r_empty = client.post(
+        "/analyze/upload",
+        files={"file": ("empty.csv", io.BytesIO(b""), "text/csv")},
+        data={"treatment_col": "treatment", "outcome_col": "conversion"},
+    )
+    assert r_empty.status_code == 400
+
+    ds = generate_synthetic_uplift_data(n_rows=200, seed=1)
+    buf = io.BytesIO(ds.df.to_csv(index=False).encode("utf-8"))
+    r_bad_budget = client.post(
+        "/analyze/upload",
+        files={"file": ("ok.csv", buf, "text/csv")},
+        data={"treatment_col": "treatment", "outcome_col": "conversion", "budget_fraction": "1.5"},
+    )
+    assert r_bad_budget.status_code == 400
+
+    buf2 = io.BytesIO(ds.df.to_csv(index=False).encode("utf-8"))
+    r_bad_json = client.post(
+        "/analyze/upload",
+        files={"file": ("ok.csv", buf2, "text/csv")},
+        data={"treatment_col": "treatment", "outcome_col": "conversion", "covariate_cols_json": "{bad-json"},
+    )
+    assert r_bad_json.status_code == 400
+
+
+def test_single_arm_tiny_slice_and_negative_propensity_headline_sign() -> None:
+    from upliftiq.uplift.policy import evaluate_targeting_policy
+    from upliftiq.llm.memo import generate_deterministic_memo
+    from upliftiq.llm.verifier import verify_memo_consistency
+
+    # 60 eval rows where top 3 users (5% budget) are all treated -> must not compute rate_t - 0
+    y = np.zeros(60, dtype=np.float64)
+    y[:3] = 1.0
+    w = np.array([1, 1, 1] + [0, 1] * 28 + [0], dtype=np.int8)[:60]
+    scores = np.linspace(1.0, 0.0, 60)
+    policy = evaluate_targeting_policy(
+        y_eval=y,
+        w_eval=w,
+        uplift_scores_by_model={"X-Learner": scores},
+        propensity_scores=scores,
+        budget_fraction=0.05,
+    )
+    x_strat = next(s for s in policy.strategies if s.strategy_name == "X-Learner Policy")
+    assert x_strat.segment_uplift_rate < 0.5  # fell back to overall ATE instead of 1.0 - 0.0
+
+    # Verify SHIP memo formatting handles negative gain vs propensity cleanly (never '+-1.6%')
+    ds = generate_synthetic_uplift_data(n_rows=4000, seed=42)
+    res = run_full_analysis(ds, include_causal_forest=False, llm_provider="deterministic", log_to_mlflow=False)
+    res.targeting_policy.headline_gain_vs_propensity_pct = -1.6
+    res.canonical_stats_table["policy_gain_vs_propensity_pct"] = -1.6
+    memo = generate_deterministic_memo(res.experiment, res.uplift_models, res.targeting_policy)
+    assert "+-" not in memo.headline
+    audit = verify_memo_consistency(memo, res.canonical_stats_table)
+    assert audit.passed is True

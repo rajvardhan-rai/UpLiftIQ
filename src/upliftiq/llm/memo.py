@@ -65,7 +65,7 @@ def generate_deterministic_memo(
     if decision == "SHIP":
         headline = (
             f"SHIP {policy.best_uplift_model} at {policy.budget_fraction * 100:.0f}% budget: "
-            f"+{policy.headline_gain_vs_propensity_pct:.1f}% incremental conversions over propensity targeting"
+            f"{policy.headline_gain_vs_propensity_pct:+.1f}% incremental conversions over propensity targeting"
         )
     elif decision == "EXTEND_TEST":
         headline = (

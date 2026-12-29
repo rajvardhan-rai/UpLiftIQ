@@ -109,7 +109,7 @@ UpLiftIQ/
 │   ├── tracking/                 # MLflow experiment & artifact logger
 │   ├── api/                      # FastAPI endpoints (/health, /analyze/*, /power-calculator, /runs)
 │   └── ui/                       # Streamlit dashboard
-└── tests/                        # 17 unit, edge-case, performance, and API integration tests
+└── tests/                        # 19 unit, edge-case, performance, and API integration tests
 ```
 
 ---
@@ -132,7 +132,7 @@ python -m venv .venv
 pip install -r requirements.txt
 pip install --no-deps --no-build-isolation -e .
 
-# Run full test suite (17 tests)
+# Run full test suite (19 tests)
 pytest -v
 
 # Run 64K-row Hillstrom benchmark

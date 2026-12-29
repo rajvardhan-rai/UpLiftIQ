@@ -74,7 +74,7 @@ def health() -> dict[str, str]:
 def power_calculator(req: PowerRequest) -> PowerResult:
     try:
         return calculate_power_and_sample_size(req)
-    except ValueError as exc:
+    except (ValueError, json.JSONDecodeError, pd.errors.EmptyDataError, pd.errors.ParserError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
@@ -134,7 +134,18 @@ async def analyze_upload(
     log_to_mlflow: bool = Form(True),
 ) -> FullAnalysisResponse:
     try:
+        if not (0.05 <= expected_treatment_ratio <= 0.95):
+            raise ValueError("expected_treatment_ratio must be between 0.05 and 0.95.")
+        if not (0.01 <= budget_fraction <= 1.0):
+            raise ValueError("budget_fraction must be between 0.01 and 1.0.")
+        if not (100 <= n_bootstrap <= 5000):
+            raise ValueError("n_bootstrap must be between 100 and 5000.")
+        if not (0.001 <= mde_relative <= 2.0):
+            raise ValueError("mde_relative must be between 0.001 and 2.0.")
+
         raw_bytes = await file.read()
+        if not raw_bytes:
+            raise ValueError("Uploaded file is empty.")
         filename = file.filename or "uploaded_experiment.csv"
         if filename.lower().endswith(".parquet"):
             df = pd.read_parquet(io.BytesIO(raw_bytes))
@@ -175,7 +186,7 @@ async def analyze_upload(
             llm_model=llm_model or None,
             log_to_mlflow=log_to_mlflow,
         )
-    except ValueError as exc:
+    except (ValueError, json.JSONDecodeError, pd.errors.EmptyDataError, pd.errors.ParserError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc

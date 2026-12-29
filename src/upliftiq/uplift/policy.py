@@ -26,9 +26,13 @@ def _evaluate_score_strategy(
     n_t = int(np.sum(w_seg == 1))
     n_c = int(np.sum(w_seg == 0))
 
-    rate_t = float(np.mean(y_seg[w_seg == 1])) if n_t > 0 else 0.0
-    rate_c = float(np.mean(y_seg[w_seg == 0])) if n_c > 0 else 0.0
-    seg_uplift = rate_t - rate_c
+    if n_t > 0 and n_c > 0:
+        rate_t = float(np.mean(y_seg[w_seg == 1]))
+        rate_c = float(np.mean(y_seg[w_seg == 0]))
+        seg_uplift = rate_t - rate_c
+    else:
+        # Guard tiny slices lacking one arm so uplift isn't overstated as rate_t - 0
+        seg_uplift = float(random_inc_conversions / k)
 
     inc_conv = float(k * seg_uplift)
     inc_rev = float(inc_conv * value_per_conversion)
@@ -155,12 +159,10 @@ def evaluate_targeting_policy(
     for frac in [0.05, 0.10, 0.20, 0.30, 0.40, 0.50, 0.60, 0.70, 0.80, 0.90, 1.00]:
         kf = max(1, min(n, int(round(frac * n))))
         idx = kf - 1
-        u_rate = (float(y_u_cum_t[idx]) / max(int(n_u_cum_t[idx]), 1)) - (
-            float(y_u_cum_c[idx]) / max(int(n_u_cum_c[idx]), 1)
-        )
-        p_rate = (float(y_p_cum_t[idx]) / max(int(n_p_cum_t[idx]), 1)) - (
-            float(y_p_cum_c[idx]) / max(int(n_p_cum_c[idx]), 1)
-        )
+        nu_t, nu_c = int(n_u_cum_t[idx]), int(n_u_cum_c[idx])
+        np_t, np_c = int(n_p_cum_t[idx]), int(n_p_cum_c[idx])
+        u_rate = (float(y_u_cum_t[idx]) / nu_t - float(y_u_cum_c[idx]) / nu_c) if (nu_t > 0 and nu_c > 0) else overall_ate
+        p_rate = (float(y_p_cum_t[idx]) / np_t - float(y_p_cum_c[idx]) / np_c) if (np_t > 0 and np_c > 0) else overall_ate
         u_inc = kf * u_rate
         p_inc = kf * p_rate
         r_inc = kf * overall_ate

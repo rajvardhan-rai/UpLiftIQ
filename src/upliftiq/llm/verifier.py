@@ -19,7 +19,7 @@ _NUMBER_PATTERN = re.compile(
 
 # Better single clean regex without stray space
 _CLEAN_NUMBER_RE = re.compile(
-    r"(?<![A-Za-z0-9_\.])([+-]?\$?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:[eE][+-]?\d+)?%?)"
+    r"(?<![A-Za-z0-9_\.])((?:[+-]?\$?|\$?[+-]?)(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:[eE][+-]?\d+)?%?)"
 )
 
 

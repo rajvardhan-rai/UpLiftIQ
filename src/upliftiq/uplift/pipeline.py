@@ -44,10 +44,14 @@ class UpliftBenchmarkPipeline:
         w = df[treatment_col].to_numpy(dtype=np.int8)
         y = df[outcome_col].to_numpy(dtype=np.float32)
 
-        # Stratified split by treatment + outcome where possible
+        # Stratified split by treatment + outcome where possible, falling back to treatment arm stratification
         strat_key = w * 2 + (y > 0).astype(np.int8)
         _, counts = np.unique(strat_key, return_counts=True)
-        stratify = strat_key if np.all(counts >= 2) else None
+        if np.all(counts >= 2):
+            stratify = strat_key
+        else:
+            _, w_counts = np.unique(w, return_counts=True)
+            stratify = w if np.all(w_counts >= 2) else None
 
         X_train, X_eval, w_train, w_eval, y_train, y_eval = train_test_split(
             X, w, y, test_size=test_size, random_state=seed, stratify=stratify
