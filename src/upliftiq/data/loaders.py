@@ -14,7 +14,13 @@ from upliftiq.config import settings
 HILLSTROM_URL = (
     "http://www.minethatdata.com/Kevin_Hillstrom_MineThatData_E-MailAnalytics_DataMiningChallenge_2008.03.20.csv"
 )
-CRITEO_URL = "https://go.criteo.net/criteo-research-uplift-v2.1.csv.gz"
+CRITEO_URL = (
+    "https://huggingface.co/datasets/criteo/criteo-uplift/resolve/main/criteo-research-uplift-v2.1.csv.gz"
+)
+CRITEO_URLS = [
+    CRITEO_URL,
+    "https://go.criteo.net/criteo-research-uplift-v2.1.csv.gz",
+]
 
 
 @dataclass
@@ -201,22 +207,43 @@ def prepare_criteo_parquet(
         return parquet_path
 
     if not gz_path.exists():
-        urllib.request.urlretrieve(CRITEO_URL, gz_path)
+        import httpx
+
+        tmp_path = gz_path.with_suffix(".gz.part")
+        last_err: Exception | None = None
+        for url in CRITEO_URLS:
+            try:
+                with httpx.stream("GET", url, follow_redirects=True, timeout=120.0) as resp:
+                    resp.raise_for_status()
+                    with open(tmp_path, "wb") as f:
+                        for chunk_bytes in resp.iter_bytes(chunk_size=1024 * 1024):
+                            f.write(chunk_bytes)
+                tmp_path.replace(gz_path)
+                last_err = None
+                break
+            except Exception as exc:
+                last_err = exc
+                if tmp_path.exists():
+                    tmp_path.unlink(missing_ok=True)
+        if last_err is not None:
+            raise last_err
 
     feature_cols = [f"f{i}" for i in range(12)]
     dtype_map = {col: "float32" for col in feature_cols}
     dtype_map.update({"treatment": "int8", "conversion": "int8", "visit": "int8", "exposure": "int8"})
 
+    tmp_parquet = parquet_path.with_suffix(".parquet.part")
     writer: pq.ParquetWriter | None = None
     try:
         for chunk in pd.read_csv(gz_path, compression="gzip", chunksize=chunksize, dtype=dtype_map):
             table = pa.Table.from_pandas(chunk, preserve_index=False)
             if writer is None:
-                writer = pq.ParquetWriter(parquet_path, table.schema, compression="zstd")
+                writer = pq.ParquetWriter(tmp_parquet, table.schema, compression="zstd")
             writer.write_table(table)
     finally:
         if writer is not None:
             writer.close()
+    tmp_parquet.replace(parquet_path)
 
     return parquet_path
 

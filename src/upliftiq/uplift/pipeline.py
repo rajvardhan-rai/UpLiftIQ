@@ -52,6 +52,7 @@ class UpliftBenchmarkPipeline:
         X_train, X_eval, w_train, w_eval, y_train, y_eval = train_test_split(
             X, w, y, test_size=test_size, random_state=seed, stratify=stratify
         )
+        del X, w, y
 
         # Optional cap on training rows when running interactive demos on 14M-row Criteo;
         # evaluation still runs on the full held-out split in chunks!
