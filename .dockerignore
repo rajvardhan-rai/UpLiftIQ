@@ -1,0 +1,15 @@
+# Ignore local venv, caches, data, and secrets in Docker build context
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.git/
+.gitignore
+.env
+data/
+mlruns/
+mlartifacts/
+mlflow.db
+*.parquet
+*.csv.gz

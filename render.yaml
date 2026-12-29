@@ -1,0 +1,43 @@
+services:
+  - type: web
+    name: upliftiq-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    autoDeploy: true
+    healthCheckPath: /health
+    dockerCommand: sh -c "uvicorn upliftiq.api.main:app --host 0.0.0.0 --port ${PORT:-8000}"
+    envVars:
+      - key: MLFLOW_TRACKING_URI
+        value: sqlite:////tmp/mlflow.db
+      - key: MLFLOW_EXPERIMENT_NAME
+        value: upliftiq-experiments
+      - key: UPLIFTIQ_LLM_PROVIDER
+        value: auto
+      - key: GEMINI_MODEL
+        value: gemini-flash-lite-latest
+      - key: GEMINI_API_KEY
+        sync: false
+
+  - type: web
+    name: upliftiq-ui
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    autoDeploy: true
+    healthCheckPath: /_stcore/health
+    dockerCommand: sh -c "streamlit run src/upliftiq/ui/app.py --server.address 0.0.0.0 --server.port ${PORT:-8501} --server.headless true"
+    envVars:
+      - key: UPLIFTIQ_API_URL
+        fromService:
+          type: web
+          name: upliftiq-api
+          property: hostport
+      - key: MLFLOW_TRACKING_URI
+        value: sqlite:////tmp/mlflow.db
+      - key: UPLIFTIQ_LLM_PROVIDER
+        value: auto
+      - key: GEMINI_MODEL
+        value: gemini-flash-lite-latest
+      - key: GEMINI_API_KEY
+        sync: false
