@@ -39,7 +39,7 @@ flowchart LR
 Streamed from `.csv.gz` into compact `float32`/`int8` ZSTD Parquet chunks (`data/processed/criteo_uplift.parquet`):
 - **Sample-Ratio-Mismatch (SRM):** Passed (`srm_detected = False`)
 - **Relative Lift:** `+27.07%` | **CUPED Variance Reduction:** `2.90%`
-- **Best 20% Budget Policy (`S-Learner`):** **`+7.39%`** incremental conversions over Propensity Targeting (**`+296.90%`** over Random Targeting)
+- **Best 20% Budget Policy (`S-Learner`):** **`+7.39%`** incremental visits over Propensity Targeting (**`+296.90%`** over Random Targeting)
 - **Grounded Memo Audit:** **PASSED** (`42/42` numeric claims verified), MLflow Run `86a56f6400a84971b92f9259174ab4d3`
 
 | Model | Qini Coefficient | AUUC |
@@ -51,7 +51,7 @@ Streamed from `.csv.gz` into compact `float32`/`int8` ZSTD Parquet chunks (`data
 
 ### 2. Hillstrom Email Marketing Dataset (`64,000` rows, `outcome=visit`, `budget=20%`)
 - **SRM:** Passed (`p = 0.8187`) | **Relative Lift:** `+57.35%` | **CUPED Variance Reduction:** `0.84%`
-- **Best 20% Budget Policy (`Causal Forest`):** **`+10.24%`** incremental conversions over Propensity Targeting (**`+47.05%`** over Random Targeting)
+- **Best 20% Budget Policy (`Causal Forest`):** **`+10.24%`** incremental visits over Propensity Targeting (**`+47.05%`** over Random Targeting)
 - **Grounded Memo Audit:** **PASSED** (`42/42` numeric claims verified)
 
 | Model | Qini Coefficient | AUUC |
